@@ -1,0 +1,7 @@
+[
+	{ "id": "00000000-0000-4000-8000-000000000001", "name": "炎の長剣（サンプル）", "slot": "武器", "element": "火", "rarity": 3, "attack": 120, "defense": 0, "requiredLevel": 10, "note": "", "version": 1, "updatedAt": "2026-12-01T00:00:00.000Z", "confirmation": { "status": "confirmed", "verifiedVersion": "1.1.16" } },
+	{ "id": "00000000-0000-4000-8000-000000000002", "name": "水晶の杖（サンプル）", "slot": "武器", "element": "水", "rarity": 3, "attack": 95, "defense": 5, "requiredLevel": 10, "note": "", "version": 1, "updatedAt": "2026-12-01T00:00:00.000Z", "confirmation": { "status": "confirmed", "verifiedVersion": "1.1.16" } },
+	{ "id": "00000000-0000-4000-8000-000000000003", "name": "疾風の弓（サンプル）", "slot": "武器", "element": "風", "rarity": 4, "attack": 140, "defense": 0, "requiredLevel": 20, "note": "", "version": 1, "updatedAt": "2026-12-01T00:00:00.000Z", "confirmation": { "status": "unconfirmed", "verifiedVersion": null } },
+	{ "id": "00000000-0000-4000-8000-000000000004", "name": "大地の盾（サンプル）", "slot": "腕", "element": "土", "rarity": 2, "attack": 0, "defense": 60, "requiredLevel": 5, "note": "", "version": 1, "updatedAt": "2026-12-01T00:00:00.000Z", "confirmation": { "status": "confirmed", "verifiedVersion": "1.1.16" } },
+	{ "id": "00000000-0000-4000-8000-000000000005", "name": "騎士の兜（サンプル）", "slot": "頭", "element": "なし", "rarity": 1, "attack": 0, "defense": 25, "requiredLevel": 1, "note": "", "version": 1, "updatedAt": "2026-12-01T00:00:00.000Z", "confirmation": { "status": "confirmed", "verifiedVersion": "1.1.16" } }
+]

@@ -1,0 +1,13 @@
+{
+	"id": "__ID__",
+	"name": "__ID__",
+	"version": "1.0.0",
+	"sdkMajor": 1,
+	"entry": "index.html",
+	"description": "ここにツールの説明を書く",
+	"permissions": ["data:read:equipment", "storage"],
+	"uses": ["equipment"],
+	"category": "その他",
+	"tags": [],
+	"gameVersion": "1.1.16 以降"
+}
