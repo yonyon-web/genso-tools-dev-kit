@@ -1,13 +1,20 @@
-// tool:dev の中身。ツールのフォルダを、偽の SDK つきで手元に配信する。
+// tool:dev の中身。ツールのフォルダを、本番と同じ URL の形（/tools/<id>/<版>/…）で手元に配信する。
 // 本番のツール配信（tool-server/server.mjs）と同じ CSP を付けるので、外部通信などの違反は手元でも画面に出る。
+// SDK は本物（tool-server/public/sdk/v1/sdk.js）をそのまま返す。違うのは、SDK の要求に答えるホスト側の窓口の置き場所だけ。
+//   手元モード（既定）: このサーバーの / がホストの画面（dev-kit/host/main.ts をビルドして配信）。データはサンプル。サイトもデータベースも要らない
+//   サイト接続モード（site: true）: ローカルのサイトの /dev/tool が、このサーバーのツールを iframe で開く。データはサイトの本物
 import { readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manifestSchema, SHARED_KINDS } from './site-rules.ts';
+import { build } from 'vite';
+import { manifestSchema, type ToolManifest } from './site-rules.ts';
 
 const MOCK_DIR = fileURLToPath(new URL('../mock', import.meta.url));
 const UI_CSS = fileURLToPath(new URL('../../tool-server/public/ui/v1/ui.css', import.meta.url));
+const SDK_JS = fileURLToPath(new URL('../../tool-server/public/sdk/v1/sdk.js', import.meta.url));
+const HOST_ENTRY = fileURLToPath(new URL('../host/main.ts', import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const TYPES: Record<string, string> = {
 	'.html': 'text/html; charset=utf-8',
@@ -22,10 +29,48 @@ const TYPES: Record<string, string> = {
 	'.md': 'text/plain; charset=utf-8'
 };
 
-export function createDevServer(toolDir: string, port: number): Server {
+export type DevServerOptions = {
+	/** true なら、ローカルのサイトにつなぐ（サイトの /dev/tool から開く）。false なら、手元モード（サンプルのデータ） */
+	site?: boolean;
+	/** サイト接続モードで、ツールを埋め込んでよいサイトのオリジン（空白区切り） */
+	siteOrigins?: string;
+};
+
+export const DEFAULT_SITE_ORIGINS = 'http://localhost:5173 http://localhost:4173';
+
+/** 手元モードのホスト画面（HTML）。中身は /__dev/host.js が組み立てる */
+const HOST_HTML = `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>手元モード</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:0;padding:16px;background:#f8fafc;color:#0f172a}
+.banner{background:#fef3c7;color:#78350f;border:1px solid #f59e0b;border-radius:4px;padding:6px 10px;margin-bottom:12px}
+h1{font-size:20px;margin:0 0 4px}
+#permissions,#granted{margin:0 0 4px;color:#475569}
+#prompt{border:2px solid #1e293b;background:#fff;border-radius:4px;padding:12px;margin:12px 0}
+#prompt .title{font-weight:bold}
+#prompt button{margin-right:8px}
+#stopped{background:#fef2f2;color:#991b1b;padding:6px 10px;border-radius:4px;margin:8px 0}
+iframe{width:100%;height:600px;border:1px solid #e2e8f0;border-radius:4px;background:#fff}
+button{cursor:pointer}
+</style></head><body>
+<div class="banner" data-testid="dev-banner">手元モード: データはサンプルです（装備、観測記録、サンプルの所持装備）。サイト本体の確認の流れ、権限、保存の仕組みは本物と同じコードで動きます。
+<button id="reset" type="button">サンプルに戻す</button></div>
+<h1 id="title"></h1>
+<p id="permissions"></p>
+<p><span id="granted"></span> <button id="revoke" type="button">許可を取り消す</button></p>
+<div id="stopped" hidden></div>
+<div id="prompt" role="dialog" aria-label="サイトからの確認" data-testid="host-prompt" hidden></div>
+<iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="" title="ツール" data-testid="tool-frame"></iframe>
+<script src="/__dev/host.js"></script>
+</body></html>`;
+
+export function createDevServer(toolDir: string, port: number, options: DevServerOptions = {}): Server {
 	const root = resolve(toolDir);
 	const origin = `http://localhost:${port}`;
-	const csp = [
+	const site = options.site === true;
+	const siteOrigins = (options.siteOrigins ?? DEFAULT_SITE_ORIGINS).trim();
+	// ツールのファイルに付ける CSP（本番のツール配信と同じ。埋め込んでよい親ページだけが違う）
+	const toolCsp = [
 		"default-src 'none'",
 		`script-src ${origin}`,
 		`style-src ${origin} 'unsafe-inline'`,
@@ -33,8 +78,11 @@ export function createDevServer(toolDir: string, port: number): Server {
 		`font-src ${origin}`,
 		"connect-src 'none'",
 		"form-action 'none'",
-		"base-uri 'none'"
+		"base-uri 'none'",
+		`frame-ancestors ${site ? siteOrigins : origin}`
 	].join('; ');
+	// 手元モードのホスト画面に付ける CSP
+	const hostCsp = ["default-src 'none'", `script-src ${origin}`, "style-src 'unsafe-inline'", `frame-src ${origin}`, `connect-src ${origin}`, 'img-src data:', "base-uri 'none'", "form-action 'none'"].join('; ');
 
 	const readManifest = () => {
 		let json: unknown;
@@ -48,37 +96,98 @@ export function createDevServer(toolDir: string, port: number): Server {
 		return { ok: true as const, manifest: parsed.data };
 	};
 
-	return createServer((req, res) => {
-		const send = (status: number, type: string, body: string | Buffer) => {
-			res.writeHead(status, { 'Content-Type': type, 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+	/** ホスト側の窓口が使う、ツールの情報（承認済みのツールと同じ形） */
+	const toolEntry = (m: ToolManifest) => ({
+		id: m.id,
+		name: m.name,
+		version: m.version,
+		sdkMajor: 1 as const,
+		entry: m.entry,
+		description: m.description,
+		permissions: m.permissions,
+		category: m.category,
+		tags: m.tags,
+		developer: '開発中',
+		gameVersion: m.gameVersion,
+		updatedAt: new Date().toLocaleDateString('sv-SE')
+	});
+
+	const sample = (name: string) => JSON.parse(readFileSync(join(MOCK_DIR, name), 'utf-8'));
+
+	/** 手元モードのホスト画面のスクリプトは、サイト本体と同じ部品を含めてビルドして配信する（最初の要求で 1 回だけビルド） */
+	let hostBundle: Promise<string> | null = null;
+	const buildHost = () =>
+		(hostBundle ??= build({
+			configFile: false,
+			logLevel: 'silent',
+			root: REPO_ROOT,
+			build: { write: false, minify: false, lib: { entry: HOST_ENTRY, formats: ['iife'], name: 'GensoDevHost', fileName: 'host' } }
+		}).then((r) => {
+			const out = (Array.isArray(r) ? r[0] : r) as { output: { type: string; code?: string }[] };
+			const chunk = out.output.find((o) => o.type === 'chunk');
+			if (!chunk?.code) throw new Error('ホスト画面のビルドに失敗しました');
+			return chunk.code;
+		}));
+
+	return createServer(async (req, res) => {
+		const send = (status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) => {
+			res.writeHead(status, {
+				'Content-Type': type,
+				'X-Content-Type-Options': 'nosniff',
+				'Cache-Control': 'no-store',
+				// サンドボックス（オリジンが null）の iframe から読めるようにする（本番のツール配信と同じ）
+				'Access-Control-Allow-Origin': '*',
+				'Cross-Origin-Resource-Policy': 'cross-origin',
+				...extra
+			});
 			res.end(body);
 		};
 		try {
 			const m = readManifest();
 			if (!m.ok) return send(500, 'text/plain; charset=utf-8', m.message);
-			let path = decodeURIComponent(new URL(req.url ?? '/', origin).pathname);
-			if (path === '/ui/v1/ui.css') {
-				// 本番と同じ URL で、共通 UI の CSS を返す（正本は tool-server/public/ui/v1/ui.css）
-				return send(200, TYPES['.css'], readFileSync(UI_CSS, 'utf-8'));
+			const tool = toolEntry(m.manifest);
+			const path = decodeURIComponent(new URL(req.url ?? '/', origin).pathname);
+
+			if (path === '/__dev/manifest.json') return send(200, TYPES['.json'], JSON.stringify({ tool }));
+			if (path === '/sdk/v1/sdk.js') return send(200, TYPES['.js'], readFileSync(SDK_JS, 'utf-8'), { 'Content-Security-Policy': toolCsp });
+			if (path === '/ui/v1/ui.css') return send(200, TYPES['.css'], readFileSync(UI_CSS, 'utf-8'), { 'Content-Security-Policy': toolCsp });
+
+			if (path === '/') {
+				if (site) {
+					return send(
+						200,
+						'text/plain; charset=utf-8',
+						`サイト接続モードで配信中です。ローカルのサイトにログインして、次の画面を開いてください。\n${siteOrigins.split(/\s+/)[0]}/dev/tool?url=${encodeURIComponent(origin)}\n`
+					);
+				}
+				return send(200, 'text/html; charset=utf-8', HOST_HTML, { 'Content-Security-Policy': hostCsp });
 			}
-			if (path === '/sdk/v1/sdk.js') {
-				// 本番の SDK と同じ URL で、偽の SDK を返す。権限は manifest.json の宣言をそのまま使う
-				const cfg = {
-					toolId: m.manifest.id,
-					version: m.manifest.version,
-					permissions: m.manifest.permissions,
-					managedKinds: Object.entries(SHARED_KINDS).filter(([, k]) => k.managerToolId === m.manifest.id).map(([name]) => name),
-					equipment: JSON.parse(readFileSync(join(MOCK_DIR, 'equipment.json'), 'utf-8')),
-					...JSON.parse(readFileSync(join(MOCK_DIR, 'observations.json'), 'utf-8'))
-				};
-				return send(200, TYPES['.js'], `window.__GENSO_MOCK__ = ${JSON.stringify(cfg)};\n${readFileSync(join(MOCK_DIR, 'sdk.js'), 'utf-8')}`);
+			if (!site && path === '/__dev/host.js') return send(200, TYPES['.js'], await buildHost(), { 'Content-Security-Policy': hostCsp });
+			if (!site && path === '/__dev/config.json') {
+				const obs = sample('observations.json');
+				const seed = sample('shared.json').sharedSeed as Record<string, { id: string; value: unknown }[]>;
+				return send(
+					200,
+					TYPES['.json'],
+					JSON.stringify({
+						tool,
+						samples: { equipment: sample('equipment.json'), observations: obs.observations, 'observation-summaries': obs.observationSummaries, hypotheses: obs.hypotheses },
+						sharedSeed: Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, v.map((r) => ({ id: r.id, value: r.value }))]))
+					}),
+					{ 'Content-Security-Policy': hostCsp }
+				);
 			}
-			if (path === '/') path = `/${m.manifest.entry}`;
-			const file = normalize(join(root, path));
+
+			// ツールのファイル。本番と同じ URL の形（/tools/<id>/<版>/…）で配信する
+			const prefix = `/tools/${m.manifest.id}/${m.manifest.version}/`;
+			if (!path.startsWith(prefix)) return send(404, 'text/plain; charset=utf-8', 'not found');
+			const rel = path.slice(prefix.length) || m.manifest.entry;
+			const file = normalize(join(root, rel));
 			if (!file.startsWith(root + sep)) return send(403, 'text/plain; charset=utf-8', 'forbidden');
 			if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return send(404, 'text/plain; charset=utf-8', 'not found');
-			send(200, TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', readFileSync(file));
-		} catch {
+			send(200, TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', readFileSync(file), { 'Content-Security-Policy': toolCsp, 'Referrer-Policy': 'no-referrer' });
+		} catch (e) {
+			console.error(e);
 			send(500, 'text/plain; charset=utf-8', 'error');
 		}
 	});

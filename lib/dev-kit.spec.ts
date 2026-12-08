@@ -75,7 +75,7 @@ describe('AI への規則ファイルと tool:pack --json', () => {
 		const rules = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8');
 		expect(rules).toContain('ai-tool');
 		expect(rules).not.toContain('__ID__');
-		expect(rules).toContain('pnpm tool:pack . --json');
+		expect(rules).toContain('pnpm tool:pack my-tools/ai-tool --json');
 		expect(readFileSync(join(dir, 'AGENTS.md'), 'utf-8')).toContain('CLAUDE.md');
 		const r = packTool(dir, join(work, 'out'));
 		const parsed = parseZip(new Uint8Array(readFileSync(r.zipPath)));
@@ -109,22 +109,41 @@ describe('AI への規則ファイルと tool:pack --json', () => {
 	});
 });
 
-describe('tool:dev の偽の SDK', () => {
-	it('本物と同じ URL で偽の SDK を返し、manifest の権限と管理ツールの情報を渡す', async () => {
+describe('tool:dev', () => {
+	async function start(dir: string, options = {}) {
+		const server = createDevServer(dir, 0, options);
+		await new Promise<void>((r) => server.listen(0, r));
+		return { server, port: (server.address() as { port: number }).port };
+	}
+
+	it('手元モードは、本物の SDK を返し、ホストページと設定を配る', async () => {
 		const dir = join(work, 'owned-equipment');
 		createTool(dir, 'owned-equipment');
-		const server = createDevServer(dir, 0);
-		await new Promise<void>((r) => server.listen(0, r));
-		const port = (server.address() as { port: number }).port;
+		const { server, port } = await start(dir);
 		try {
 			const sdk = await (await fetch(`http://localhost:${port}/sdk/v1/sdk.js`)).text();
-			expect(sdk).toContain('window.__GENSO_MOCK__');
-			expect(sdk).toContain('"managedKinds":["ownedEquipment"]');
-			expect(sdk).toContain('"permissions":["data:read:equipment","storage"]');
+			expect(sdk).not.toContain('__GENSO_MOCK__');
 			const top = await fetch(`http://localhost:${port}/`);
-			expect(top.headers.get('content-security-policy')).toContain("connect-src 'none'");
-			expect(await top.text()).toContain('/sdk/v1/sdk.js');
+			expect(await top.text()).toContain('tool-frame');
+			const config = await (await fetch(`http://localhost:${port}/__dev/config.json`)).json();
+			expect(config.tool.permissions).toEqual(['data:read:equipment', 'storage']);
+			const manifest = await (await fetch(`http://localhost:${port}/__dev/manifest.json`)).json();
+			expect(manifest.tool.id).toBe('owned-equipment');
 			expect((await fetch(`http://localhost:${port}/..%2f..%2fpackage.json`)).status).not.toBe(200);
+		} finally {
+			server.close();
+		}
+	});
+
+	it('サイト接続モードは、サイトの origin だけを frame-ancestors に許し、ホストページを出さない', async () => {
+		const dir = join(work, 'site-mode');
+		createTool(dir, 'site-mode');
+		const { server, port } = await start(dir, { site: true, siteOrigins: 'http://localhost:5173' });
+		try {
+			const entry = await fetch(`http://localhost:${port}/tools/site-mode/1.0.0/index.html`);
+			expect(entry.headers.get('content-security-policy')).toContain('frame-ancestors http://localhost:5173');
+			expect((await fetch(`http://localhost:${port}/__dev/config.json`)).status).toBe(404);
+			expect(await (await fetch(`http://localhost:${port}/`)).text()).toContain('/dev/tool?url=');
 		} finally {
 			server.close();
 		}

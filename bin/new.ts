@@ -10,8 +10,9 @@ const target = dir ?? `my-tools/${id}`;
 try {
 	createTool(target, id);
 	console.log(`ひな形を作りました: ${target}`);
-	console.log(`動かす: pnpm tool:dev ${target}`);
-	console.log(`提出用の ZIP を作る: pnpm tool:pack ${target}`);
+	console.log(`動かす: pnpm tool:dev ${target}（本物のサイトのデータにつなぐ: pnpm tool:dev ${target} --site）`);
+	console.log(`提出用の ZIP を作る: pnpm tool:pack ${target}（--json を付けると AI が結果を読める）`);
+	console.log(`AI に作らせるときは、${target}/CLAUDE.md を読ませる（開発の規則が書いてある）`);
 } catch (e) {
 	if (!(e instanceof NewToolError)) throw e;
 	console.error(e.message);
