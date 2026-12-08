@@ -1,4 +1,4 @@
-// pnpm tool:submit <フォルダ> [--site <サイトのアドレス>] [--start | --finish] [--wait <秒>] [--json]
+// npm run tool:submit -- <フォルダ> [--site <サイトのアドレス>] [--start | --finish] [--wait <秒>] [--json]
 //   AI 経由の提出。利用者は、ブラウザで内容を確かめて許可する（パスワードも合言葉も、この道具や AI には渡さない）。
 //   指定なし: 依頼を作り、許可されるまで待って、提出する（人が直接使うとき）
 //   --start:  依頼を作って、承認画面のアドレスと番号を出して終わる（AI が、利用者に伝えるため）
@@ -18,7 +18,7 @@ const site = option('--site') ?? process.env.GENSO_SITE ?? 'http://localhost:517
 const wait = option('--wait') === undefined ? undefined : Number(option('--wait'));
 
 if (!dir || (wait !== undefined && !Number.isFinite(wait))) {
-	console.error('使い方: pnpm tool:submit <フォルダ> [--site <サイトのアドレス>] [--start | --finish] [--wait <秒>] [--json]');
+	console.error('使い方: npm run tool:submit -- <フォルダ> [--site <サイトのアドレス>] [--start | --finish] [--wait <秒>] [--json]');
 	process.exit(1);
 }
 

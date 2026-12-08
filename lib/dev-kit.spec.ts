@@ -97,7 +97,7 @@ describe('AI への規則ファイルと tool:pack --json', () => {
 		const rules = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8');
 		expect(rules).toContain('ai-tool');
 		expect(rules).not.toContain('__ID__');
-		expect(rules).toContain('pnpm tool:pack my-tools/ai-tool --json');
+		expect(rules).toContain('npm run tool:pack -- my-tools/ai-tool --json');
 		expect(readFileSync(join(dir, 'AGENTS.md'), 'utf-8')).toContain('CLAUDE.md');
 		const r = packTool(dir, join(work, 'out'));
 		const parsed = parseZip(new Uint8Array(readFileSync(r.zipPath)));
