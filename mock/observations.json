@@ -13,6 +13,21 @@
 			"createdAt": "2026-01-01T00:00:00.000Z"
 		}
 	],
+	"hypotheses": [
+		{
+			"id": 1,
+			"targetKind": "equipment",
+			"targetId": "00000000-0000-4000-8000-000000000001",
+			"claim": "サンプルの仮説: 追加効果がある",
+			"conditions": "",
+			"procedure": "",
+			"observationId": 1,
+			"status": "testing",
+			"gameVersion": "1.0.0",
+			"authorName": "サンプル投稿者",
+			"createdAt": "2026-01-01T00:00:00.000Z"
+		}
+	],
 	"observationSummaries": [
 		{
 			"equipmentId": "00000000-0000-4000-8000-000000000001",
