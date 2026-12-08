@@ -12,7 +12,8 @@ pnpm tool:pack my-tools/my-tool
 
 - `tool:new <id> [フォルダ]`: ひな形を作る（フォルダの既定は `my-tools/<id>`）
 - `tool:dev <フォルダ> [--port 5175]`: 偽の SDK つきで配信する。データはサンプルの装備とブラウザの localStorage で、本番には触れない。権限は `manifest.json` の `permissions` のとおりに判定する。本番と同じ CSP を付ける。ファイルを直したら、ブラウザで再読み込みする
-- `tool:pack <フォルダ> [--out 出力先]`: サイトの提出時と同じ検証と静的チェックをして、`<id>-<version>.zip` を作る。警告は表示するだけで、ZIP は作る。できた ZIP をサイトの `/tools/submit` に出す
+- `tool:pack <フォルダ> [--out 出力先] [--json]`: サイトの提出時と同じ検証と静的解析をして、`<id>-<version>.zip` を作る。警告は表示するだけで、ZIP は作る。できた ZIP をサイトの `/tools/submit` に出す。`--json` を付けると、結果（`ok`、`warnings` など）を JSON の 1 行で出し、AI が読める。失敗したときも `{"ok": false, "error": ...}` を出して終了コード 1
+- `tool:new` が作るフォルダには、開発する AI への規則ファイル（`CLAUDE.md`、`AGENTS.md`）が入る。禁止事項、使える SDK、提出前に `pnpm tool:pack . --json` で警告をなくす手順が書いてある。この 2 つは提出用の ZIP には入らない。開発者の AI が確認しても、サイトは結果を信用せず、提出物を自分でも検査し、最後は運営者が判断する
 
 偽の SDK が本物と違う点: 個人データの許可の確認画面は出さず自動で許可する。共通データの値の形は検証しない。
 

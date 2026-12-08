@@ -1,12 +1,14 @@
 // dev-kit の単体テスト。tool:pack が作る ZIP は、サイトの提出時の検証（parseZip）にも通ることを確かめる。
 // この確認だけが dev-kit の外（サイト本体）を読む。dev-kit を切り出すときは、この1件をサイト側のテストへ移す。
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseZip } from '../../src/lib/server/tool-files.ts';
 import { createDevServer } from './dev-server.ts';
-import { PackError, packTool } from './pack.ts';
+import { collectFiles, PackError, packTool } from './pack.ts';
 import { staticCheck } from './static-check.ts';
 import { createTool, NewToolError } from './template.ts';
 
@@ -63,6 +65,47 @@ describe('tool:new と tool:pack', () => {
 		writeFileSync(join(dir, 'app.js'), "fetch('/x');");
 		const r = packTool(dir, join(work, 'out'));
 		expect(r.warnings.map((w) => w.rule)).toEqual(['fetch']);
+	});
+});
+
+describe('AI への規則ファイルと tool:pack --json', () => {
+	it('ひな形に規則ファイルが入り、id が差し込まれ、提出用の ZIP には入らない', () => {
+		const dir = join(work, 'ai-tool');
+		createTool(dir, 'ai-tool');
+		const rules = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8');
+		expect(rules).toContain('ai-tool');
+		expect(rules).not.toContain('__ID__');
+		expect(rules).toContain('pnpm tool:pack . --json');
+		expect(readFileSync(join(dir, 'AGENTS.md'), 'utf-8')).toContain('CLAUDE.md');
+		const r = packTool(dir, join(work, 'out'));
+		const parsed = parseZip(new Uint8Array(readFileSync(r.zipPath)));
+		expect(parsed.ok && Object.keys(parsed.files).sort()).not.toContain('CLAUDE.md');
+		expect(parsed.ok && Object.keys(parsed.files)).not.toContain('AGENTS.md');
+		// サブフォルダの CLAUDE.md は除かない（直下だけを除く）
+		mkdirSync(join(dir, 'docs'));
+		writeFileSync(join(dir, 'docs', 'CLAUDE.md'), 'x');
+		expect(Object.keys(collectFiles(dir))).toContain('docs/CLAUDE.md');
+	});
+	it('規則ファイルに書いた禁止事項は、静的解析のルールと対応している', () => {
+		const rules = readFileSync(join(fileURLToPath(new URL('../template', import.meta.url)), 'CLAUDE.md'), 'utf-8');
+		for (const word of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon', 'importScripts', 'eval', 'new Function', 'localStorage', 'indexedDB', 'window.parent']) {
+			expect(rules, word).toContain(word);
+			expect(staticCheck({ 'a.js': word === 'new Function' ? 'new Function("x")' : word === 'sendBeacon' ? 'navigator.sendBeacon("x")' : word.includes('.') ? word : `${word}(1)` }).length, word).toBeGreaterThan(0);
+		}
+	});
+	it('--json は結果を JSON の 1 行で出す。失敗したときは ok:false と終了コード 1', () => {
+		const dir = join(work, 'json-tool');
+		createTool(dir, 'json-tool');
+		writeFileSync(join(dir, 'app.js'), "fetch('/x');");
+		const bin = fileURLToPath(new URL('../bin/pack.ts', import.meta.url));
+		const ok = spawnSync(process.execPath, [bin, dir, '--out', join(work, 'out'), '--json'], { encoding: 'utf-8' });
+		const body = JSON.parse(ok.stdout);
+		expect(ok.status).toBe(0);
+		expect(body).toMatchObject({ ok: true, id: 'json-tool', version: '1.0.0' });
+		expect(body.warnings.map((w: { rule: string }) => w.rule)).toEqual(['fetch']);
+		const ng = spawnSync(process.execPath, [bin, join(work, 'nothing'), '--json'], { encoding: 'utf-8' });
+		expect(ng.status).toBe(1);
+		expect(JSON.parse(ng.stdout)).toMatchObject({ ok: false });
 	});
 });
 

@@ -119,6 +119,28 @@
 					return list[i];
 				});
 			},
+			updateMany: function (kind, items) {
+				return run(function () {
+					need('shared:write:' + kind);
+					if (!Array.isArray(items) || items.length < 1 || items.length > 100) throw GensoError('bad_request', 'items は 1〜100 件にしてください');
+					var list = sharedList(kind);
+					// 1 件でも見つからないか更新番号が違えば、何も書かない（本物と同じ）
+					var idx = items.map(function (it) {
+						var i = list.findIndex(function (r) {
+							return r.id === it.id;
+						});
+						if (i < 0) throw GensoError('not_found', '記録が見つかりません（id: ' + it.id + '）。1 件も更新していません');
+						if (list[i].version !== it.version) throw GensoError('conflict', 'ほかの操作で先に更新されました（id: ' + it.id + '）。1 件も更新していません', list[i]);
+						return i;
+					});
+					var out = items.map(function (it, n) {
+						list[idx[n]] = { id: it.id, version: it.version + 1, updatedAt: new Date().toISOString(), value: it.value };
+						return list[idx[n]];
+					});
+					localStorage.setItem(sharedPrefix + kind, JSON.stringify(list));
+					return out;
+				});
+			},
 			remove: function (kind, id) {
 				return run(function () {
 					need('shared:write:' + kind);

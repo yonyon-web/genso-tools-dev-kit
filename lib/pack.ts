@@ -8,13 +8,17 @@ import { staticCheck, type Warning } from './static-check.ts';
 
 export class PackError extends Error {}
 
-/** フォルダの中のファイルを集める。. で始まる名前、node_modules、.zip は含めない */
+/** 開発者の AI に読ませるための指示ファイル。フォルダの直下にあっても、提出物には入れない */
+export const AI_INSTRUCTION_FILES = ['CLAUDE.md', 'AGENTS.md'];
+
+/** フォルダの中のファイルを集める。. で始まる名前、node_modules、.zip、AI への指示ファイル（直下だけ）は含めない */
 export function collectFiles(dir: string): Record<string, Uint8Array> {
 	const root = resolve(dir);
 	const out: Record<string, Uint8Array> = {};
 	const walk = (d: string) => {
 		for (const name of readdirSync(d)) {
 			if (name.startsWith('.') || name === 'node_modules' || name.toLowerCase().endsWith('.zip')) continue;
+			if (d === root && AI_INSTRUCTION_FILES.includes(name)) continue;
 			const p = join(d, name);
 			if (statSync(p).isDirectory()) walk(p);
 			else out[relative(root, p).split(sep).join('/')] = readFileSync(p);
