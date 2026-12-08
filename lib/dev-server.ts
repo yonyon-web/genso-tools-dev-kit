@@ -8,6 +8,7 @@ import { createServer, type Server } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { z } from 'zod';
 import { manifestSchema, type ToolManifest } from './site-rules.ts';
 
 const MOCK_DIR = fileURLToPath(new URL('../mock', import.meta.url));
@@ -84,6 +85,7 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 	// 手元モードのホスト画面に付ける CSP
 	const hostCsp = ["default-src 'none'", `script-src ${origin}`, "style-src 'unsafe-inline'", `frame-src ${origin}`, `connect-src ${origin}`, 'img-src data:', "base-uri 'none'", "form-action 'none'"].join('; ');
 
+	const devManifestSchema = manifestSchema.extend({ description: z.string().default('') });
 	const readManifest = () => {
 		let json: unknown;
 		try {
@@ -91,7 +93,8 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 		} catch {
 			return { ok: false as const, message: 'manifest.json が読めません' };
 		}
-		const parsed = manifestSchema.safeParse(json);
+		// 手元で動かす間は、説明文の規則を適用しない（tool:new の直後でも動かせるように）。説明文は tool:pack と提出で必須
+		const parsed = devManifestSchema.safeParse(json);
 		if (!parsed.success) return { ok: false as const, message: `manifest.json の ${parsed.error.issues[0].path.join('.') || '全体'}: ${parsed.error.issues[0].message}` };
 		return { ok: true as const, manifest: parsed.data };
 	};

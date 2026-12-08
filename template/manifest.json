@@ -1,6 +1,6 @@
 {
 	"id": "__ID__",
-	"name": "__ID__",
+	"name": "__NAME__",
 	"version": "1.0.0",
 	"sdkMajor": 1,
 	"entry": "index.html",

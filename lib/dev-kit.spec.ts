@@ -10,7 +10,17 @@ import { parseZip } from '../../src/lib/server/tool-files.ts';
 import { createDevServer } from './dev-server.ts';
 import { collectFiles, PackError, packTool } from './pack.ts';
 import { staticCheck } from './static-check.ts';
-import { createTool, NewToolError } from './template.ts';
+import { normalizeSite, SubmitError } from './submit.ts';
+import { createTool as create, NewToolError } from './template.ts';
+
+/** 既存のテスト用: id を指定してひな形を作り、説明文を有効なものに書き換える（ひな形の仮の説明は、提出できない） */
+function createTool(dir: string, id: string): void {
+	create(dir, 'テスト用のツール', id);
+	const p = join(dir, 'manifest.json');
+	const m = JSON.parse(readFileSync(p, 'utf-8'));
+	m.description = 'dev-kit のテストで使う、動作確認用のツールです。';
+	writeFileSync(p, JSON.stringify(m));
+}
 
 let work: string;
 beforeEach(() => (work = mkdtempSync(join(tmpdir(), 'genso-devkit-'))));
@@ -41,6 +51,18 @@ describe('tool:new と tool:pack', () => {
 		expect(r.manifest.id).toBe('my-tool');
 		const parsed = parseZip(new Uint8Array(readFileSync(r.zipPath)));
 		expect(parsed.ok).toBe(true);
+	});
+	it('名前は日本語で付け、id は UUID を自動で採番する。名前に引用符があっても壊れない。ひな形の説明のままでは ZIP を作れない', () => {
+		const a = create(join(work, 'a'), '所持装備の"合計"攻撃力');
+		const b = create(join(work, 'b2'), 'x');
+		expect(a.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+		expect(b.id).not.toBe(a.id);
+		const manifest = JSON.parse(readFileSync(join(work, 'a', 'manifest.json'), 'utf-8'));
+		expect(manifest).toMatchObject({ id: a.id, name: '所持装備の"合計"攻撃力' });
+		expect(readFileSync(join(work, 'a', 'index.html'), 'utf-8')).toContain('所持装備の&quot;合計&quot;攻撃力');
+		expect(() => packTool(join(work, 'a'), join(work, 'out'))).toThrow(/description/);
+		expect(() => create(join(work, 'c'), '   ')).toThrow(NewToolError);
+		expect(() => create(join(work, 'd'), 'あ'.repeat(41))).toThrow(NewToolError);
 	});
 	it('id が正しくないとき、空でないフォルダのときは、ひな形を作らない', () => {
 		expect(() => createTool(join(work, 'a'), 'A')).toThrow(NewToolError);
@@ -106,6 +128,23 @@ describe('AI への規則ファイルと tool:pack --json', () => {
 		const ng = spawnSync(process.execPath, [bin, join(work, 'nothing'), '--json'], { encoding: 'utf-8' });
 		expect(ng.status).toBe(1);
 		expect(JSON.parse(ng.stdout)).toMatchObject({ ok: false });
+	});
+});
+
+describe('tool:submit', () => {
+	it('提出先のアドレスは、http か https の正しい形だけを受け付け、末尾の道筋を落とす', () => {
+		expect(normalizeSite('http://localhost:5173/some/path')).toBe('http://localhost:5173');
+		expect(normalizeSite('https://example.test')).toBe('https://example.test');
+		expect(() => normalizeSite('localhost:5173')).toThrow(SubmitError);
+		expect(() => normalizeSite('ftp://example.test')).toThrow(SubmitError);
+		expect(() => normalizeSite('not a url')).toThrow(SubmitError);
+	});
+	it('AI 向けの指示に、提出の手順と、許可を AI が押さないことが書いてある', () => {
+		const dir = join(work, 'rules');
+		create(dir, '指示の確認');
+		const text = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8');
+		for (const word of ['tool:submit', '--start', '--finish', '許可は、ユーザー本人が押す', '提出してよいですか']) expect(text, word).toContain(word);
+		expect(JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf-8')).scripts['tool:submit']).toBe('node dev-kit/bin/submit.ts');
 	});
 });
 
