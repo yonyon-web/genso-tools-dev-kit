@@ -10,7 +10,8 @@ const good: Env = {
 	portFree: async () => true,
 	canWrite: () => true,
 	freeBytes: () => 10 * 1024 * 1024 * 1024,
-	siteStatus: async () => 200
+	siteStatus: async () => 200,
+	assetsSource: async () => 'network'
 };
 const status = (r: Awaited<ReturnType<typeof diagnose>>, id: string) => r.checks.find((c) => c.id === id)?.status;
 
@@ -59,8 +60,17 @@ describe('diagnose', () => {
 		expect(ng.ok).toBe(false);
 	});
 
+	it('ツールの共通部品は、取得できれば ok、前回の保存だけなら warn、どちらも無理なら error', async () => {
+		expect(status(await diagnose({}, good), 'assets')).toBe('ok');
+		expect(status(await diagnose({}, { ...good, assetsSource: async () => 'cache' }), 'assets')).toBe('warn');
+		const ng = await diagnose({ toolOrigin: 'http://tools.example.test' }, { ...good, assetsSource: async () => null });
+		expect(status(ng, 'assets')).toBe('error');
+		expect(ng.ok).toBe(false);
+		expect(ng.checks.find((c) => c.id === 'assets')?.message).toContain('http://tools.example.test');
+	});
+
 	it('どのつまずきの文章にも、専門用語（使わない語）が混ざっていない', async () => {
-		const bad: Env = { ...good, nodeVersion: '20.0.0', npmVersion: () => null, hasPackage: () => false, portFree: async () => false, canWrite: () => false, freeBytes: () => 1, cwd: '/日本語 の/場所', siteStatus: async () => null };
+		const bad: Env = { ...good, nodeVersion: '20.0.0', npmVersion: () => null, hasPackage: () => false, portFree: async () => false, canWrite: () => false, freeBytes: () => 1, cwd: '/日本語 の/場所', siteStatus: async () => null, assetsSource: async () => null };
 		const r = await diagnose({ site: 'http://x.test' }, bad);
 		const text = r.checks.flatMap((c) => [c.message, c.fix ?? '']).join('\n');
 		for (const word of FORBIDDEN) expect(text, word).not.toContain(word);

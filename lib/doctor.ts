@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { DEFAULT_TOOL_ORIGIN, ensureAssets } from './assets.ts';
 
 export const REQUIRED_NODE_MAJOR = 24;
 export const DEFAULT_PORT = 5175;
@@ -35,9 +36,11 @@ export type Env = {
 	freeBytes: (dir: string) => number | null;
 	/** 提出先のサイトにつながるか（状態コード。つながらなければ null） */
 	siteStatus: (site: string) => Promise<number | null>;
+	/** ツールの共通部品（SDK と共通デザイン）を、配信の場所から取得できるか。network: 今取得できた、cache: 前回の保存だけ使える、null: どちらも無理 */
+	assetsSource: (toolOrigin: string) => Promise<'network' | 'cache' | null>;
 };
 
-export type Options = { port?: number; site?: string };
+export type Options = { port?: number; site?: string; toolOrigin?: string };
 
 export function realEnv(): Env {
 	const require = createRequire(join(process.cwd(), 'package.json'));
@@ -83,6 +86,13 @@ export function realEnv(): Env {
 			try {
 				const s = statfsSync(dir);
 				return Number(s.bavail) * Number(s.bsize);
+			} catch {
+				return null;
+			}
+		},
+		assetsSource: async (toolOrigin) => {
+			try {
+				return (await ensureAssets({ origin: toolOrigin })).source;
 			} catch {
 				return null;
 			}
@@ -161,7 +171,18 @@ export async function diagnose(options: Options = {}, env: Env = realEnv()): Pro
 		});
 	}
 
-	// 8. 提出先のサイト（指定されたときだけ）
+	// 8. ツールの共通部品（手元で動かすときに、配信の場所から取得する）
+	const toolOrigin = options.toolOrigin ?? DEFAULT_TOOL_ORIGIN;
+	const assets = await env.assetsSource(toolOrigin);
+	checks.push(
+		assets === 'network'
+			? { id: 'assets', status: 'ok', message: `ツールの共通部品を、${toolOrigin} から取得できます` }
+			: assets === 'cache'
+				? { id: 'assets', status: 'warn', message: `${toolOrigin} につながらないので、前回取得した共通部品を使います`, fix: '手元で動かすことはできますが、本番と違う版のことがあります。つながるようになったら、動かし直してください' }
+				: { id: 'assets', status: 'error', message: `ツールの共通部品を、${toolOrigin} から取得できません`, fix: 'インターネットにつながっているか確かめてください。手元でサイトを動かしている場合は、サイトの配信サーバーが起動しているかも確かめてください' }
+	);
+
+	// 9. 提出先のサイト（指定されたときだけ）
 	if (options.site) {
 		const status = await env.siteStatus(options.site);
 		checks.push(

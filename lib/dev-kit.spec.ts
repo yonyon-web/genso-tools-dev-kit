@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseZip } from '../../src/lib/server/tool-files.ts';
+import { AssetsUnavailableError, ensureAssets, normalizeToolOrigin } from './assets.ts';
 import { createDevServer } from './dev-server.ts';
 import { collectFiles, PackError, packTool } from './pack.ts';
 import { staticCheck } from './static-check.ts';
@@ -148,9 +149,67 @@ describe('tool:submit', () => {
 	});
 });
 
+describe('SDK と共通 UI の CSS の取得', () => {
+	const files: Record<string, string> = { '/sdk/v1/sdk.js': 'SDK-1', '/ui/v1/ui.css': 'CSS-1' };
+	const okFetch = (async (url: string | URL | Request) => {
+		const path = new URL(String(url)).pathname;
+		return path in files ? new Response(files[path]) : new Response('no', { status: 404 });
+	}) as typeof fetch;
+	const downFetch = (async () => {
+		throw new Error('down');
+	}) as typeof fetch;
+
+	it('取得できたら、その内容を返し、手元に保存する', async () => {
+		const cacheDir = join(work, 'cache');
+		const a = await ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: okFetch });
+		expect(a).toMatchObject({ sdk: 'SDK-1', css: 'CSS-1', source: 'network', origin: 'http://tools.test' });
+		expect(readFileSync(join(cacheDir, 'sdk.js'), 'utf-8')).toBe('SDK-1');
+	});
+
+	it('取得できないときは前回の保存を使う。保存も無ければ、取得先を示して止まる', async () => {
+		const cacheDir = join(work, 'cache2');
+		await expect(ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: downFetch })).rejects.toBeInstanceOf(AssetsUnavailableError);
+		await ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: okFetch });
+		const b = await ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: downFetch });
+		expect(b).toMatchObject({ sdk: 'SDK-1', css: 'CSS-1', source: 'cache' });
+		await expect(ensureAssets({ origin: 'http://other.test', cacheDir: join(work, 'cache3'), fetchImpl: downFetch })).rejects.toThrow('http://other.test');
+	});
+
+	it('起動のたびに取り直す。配信側が更新されていれば、新しい内容に変わる', async () => {
+		const cacheDir = join(work, 'cache4');
+		await ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: okFetch });
+		files['/sdk/v1/sdk.js'] = 'SDK-2';
+		const c = await ensureAssets({ origin: 'http://tools.test', cacheDir, fetchImpl: okFetch });
+		expect(c.sdk).toBe('SDK-2');
+		files['/sdk/v1/sdk.js'] = 'SDK-1';
+	});
+
+	it('404 や空の応答は、取得できなかったものとして扱う。http と https 以外の取得先は拒む', async () => {
+		const empty = (async () => new Response('')) as typeof fetch;
+		await expect(ensureAssets({ origin: 'http://tools.test', cacheDir: join(work, 'cache5'), fetchImpl: empty })).rejects.toBeInstanceOf(AssetsUnavailableError);
+		expect(() => normalizeToolOrigin('file:///etc/passwd')).toThrow();
+		expect(normalizeToolOrigin('http://localhost:5174/x/y')).toBe('http://localhost:5174');
+	});
+});
+
+describe('コマンドの入口', () => {
+	it('どのコマンドも、Node がそのまま読める（型の読み飛ばしで読めない書き方が混ざっていない）', () => {
+		for (const bin of ['dev', 'doctor', 'new', 'pack', 'submit']) {
+			const r = spawnSync('node', [fileURLToPath(new URL(`../bin/${bin}.ts`, import.meta.url)), '--help-not-a-real-option'], { encoding: 'utf-8', timeout: 20000 });
+			expect(r.stderr, bin).not.toContain('ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX');
+			expect(r.stderr, bin).not.toContain('SyntaxError');
+		}
+	});
+});
+
 describe('tool:dev', () => {
 	async function start(dir: string, options = {}) {
-		const server = createDevServer(dir, 0, options);
+		// SDK と CSS は、配信側（tool-server）が元。このテストでは、サイト本体のリポジトリにある本物を、取得したものとして渡す
+		const assets = {
+			sdk: readFileSync(fileURLToPath(new URL('../../tool-server/public/sdk/v1/sdk.js', import.meta.url)), 'utf-8'),
+			css: readFileSync(fileURLToPath(new URL('../../tool-server/public/ui/v1/ui.css', import.meta.url)), 'utf-8')
+		};
+		const server = createDevServer(dir, 0, { assets, ...options });
 		await new Promise<void>((r) => server.listen(0, r));
 		return { server, port: (server.address() as { port: number }).port };
 	}

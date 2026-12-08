@@ -1,6 +1,6 @@
 // tool:dev の中身。ツールのフォルダを、本番と同じ URL の形（/tools/<id>/<版>/…）で手元に配信する。
 // 本番のツール配信（tool-server/server.mjs）と同じ CSP を付けるので、外部通信などの違反は手元でも画面に出る。
-// SDK は本物（tool-server/public/sdk/v1/sdk.js）をそのまま返す。違うのは、SDK の要求に答えるホスト側の窓口の置き場所だけ。
+// SDK と共通 UI の CSS は、ツール配信の場所（tool-server。本番は R2）から取得したものを返す（assets.ts）。SDK は本物をそのまま返す。違うのは、SDK の要求に答えるホスト側の窓口の置き場所だけ。
 //   手元モード（既定）: このサーバーの / がホストの画面（dev-kit/host/main.ts をビルドして配信）。データはサンプル。サイトもデータベースも要らない
 //   サイト接続モード（site: true）: ローカルのサイトの /dev/tool が、このサーバーのツールを iframe で開く。データはサイトの本物
 import { readFileSync, statSync } from 'node:fs';
@@ -9,11 +9,10 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { z } from 'zod';
+import type { DevAssets } from './assets.ts';
 import { manifestSchema, type ToolManifest } from './site-rules.ts';
 
 const MOCK_DIR = fileURLToPath(new URL('../mock', import.meta.url));
-const UI_CSS = fileURLToPath(new URL('../../tool-server/public/ui/v1/ui.css', import.meta.url));
-const SDK_JS = fileURLToPath(new URL('../../tool-server/public/sdk/v1/sdk.js', import.meta.url));
 const HOST_ENTRY = fileURLToPath(new URL('../host/main.ts', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -31,6 +30,8 @@ const TYPES: Record<string, string> = {
 };
 
 export type DevServerOptions = {
+	/** SDK と共通 UI の CSS の中身（ensureAssets で取得したもの） */
+	assets: Pick<DevAssets, 'sdk' | 'css'>;
 	/** true なら、ローカルのサイトにつなぐ（サイトの /dev/tool から開く）。false なら、手元モード（サンプルのデータ） */
 	site?: boolean;
 	/** サイト接続モードで、ツールを埋め込んでよいサイトのオリジン（空白区切り） */
@@ -65,7 +66,7 @@ button{cursor:pointer}
 <script src="/__dev/host.js"></script>
 </body></html>`;
 
-export function createDevServer(toolDir: string, port: number, options: DevServerOptions = {}): Server {
+export function createDevServer(toolDir: string, port: number, options: DevServerOptions): Server {
 	const root = resolve(toolDir);
 	const origin = `http://localhost:${port}`;
 	const site = options.site === true;
@@ -152,8 +153,8 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 			const path = decodeURIComponent(new URL(req.url ?? '/', origin).pathname);
 
 			if (path === '/__dev/manifest.json') return send(200, TYPES['.json'], JSON.stringify({ tool }));
-			if (path === '/sdk/v1/sdk.js') return send(200, TYPES['.js'], readFileSync(SDK_JS, 'utf-8'), { 'Content-Security-Policy': toolCsp });
-			if (path === '/ui/v1/ui.css') return send(200, TYPES['.css'], readFileSync(UI_CSS, 'utf-8'), { 'Content-Security-Policy': toolCsp });
+			if (path === '/sdk/v1/sdk.js') return send(200, TYPES['.js'], options.assets.sdk, { 'Content-Security-Policy': toolCsp });
+			if (path === '/ui/v1/ui.css') return send(200, TYPES['.css'], options.assets.css, { 'Content-Security-Policy': toolCsp });
 
 			if (path === '/') {
 				if (site) {

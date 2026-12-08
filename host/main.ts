@@ -2,11 +2,11 @@
 // 窓口の部品（bridge、共通データの保存、許可、確認の流れ）は、サイト本体と同じコードをそのまま使う。
 // サイト本体と違うのは、データの出どころ（装備などはサンプルのファイルから）と、確認画面の見た目（簡易）だけ。
 // tool:dev がこのファイルをビルドして /__dev/host.js として配信する。
-import { connectIframe } from '../../src/lib/tools/bridge.ts';
-import { createHostHandlers } from '../../src/lib/tools/host-handlers.ts';
-import { permissionLabel, toolUrl, type ToolEntry, type ToolPermission } from '../../src/lib/tools/registry.ts';
-import { createGrantStore, createSharedStore, type SharedKind } from '../../src/lib/tools/shared-data.ts';
-import { createToolStorage } from '../../src/lib/tools/tool-storage.ts';
+import { connectIframe } from '../shared/bridge.ts';
+import { createHostHandlers } from '../shared/host-handlers.ts';
+import { permissionLabel, toolUrl, type ToolEntry, type ToolPermission } from '../shared/registry.ts';
+import { createGrantStore, createSharedStore, type SharedKind } from '../shared/shared-data.ts';
+import { createToolStorage } from '../shared/tool-storage.ts';
 
 type DevConfig = {
 	tool: ToolEntry;

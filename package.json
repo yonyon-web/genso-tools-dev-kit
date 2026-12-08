@@ -1,0 +1,25 @@
+{
+	"name": "genso-dev-kit",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "元素騎士のツールを作る人のための道具一式(tool:new、tool:dev、tool:pack、tool:submit、tool:doctor)と、サイト本体と共有するコード",
+	"engines": {
+		"node": ">=24"
+	},
+	"exports": {
+		"./*.ts": "./shared/*.ts"
+	},
+	"scripts": {
+		"tool:new": "node bin/new.ts",
+		"tool:dev": "node bin/dev.ts",
+		"tool:pack": "node bin/pack.ts",
+		"tool:submit": "node bin/submit.ts",
+		"tool:doctor": "node bin/doctor.ts"
+	},
+	"dependencies": {
+		"fflate": "^0.8.4",
+		"vite": "^8.3.8",
+		"zod": "^4.6.7"
+	}
+}
