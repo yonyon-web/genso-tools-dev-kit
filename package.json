@@ -1,6 +1,7 @@
 {
 	"name": "genso-tools-dev-kit",
 	"version": "0.1.0",
+	"license": "MIT",
 	"private": true,
 	"type": "module",
 	"description": "元素騎士のツールを作る人のための道具一式(tool:new、tool:dev、tool:pack、tool:submit、tool:doctor)と、サイト本体と共有するコード",
