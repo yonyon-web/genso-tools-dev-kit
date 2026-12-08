@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { manifestSchema, SHARED_KINDS } from './site-rules.ts';
 
 const MOCK_DIR = fileURLToPath(new URL('../mock', import.meta.url));
+const UI_CSS = fileURLToPath(new URL('../../tool-server/public/ui/v1/ui.css', import.meta.url));
 
 const TYPES: Record<string, string> = {
 	'.html': 'text/html; charset=utf-8',
@@ -56,6 +57,10 @@ export function createDevServer(toolDir: string, port: number): Server {
 			const m = readManifest();
 			if (!m.ok) return send(500, 'text/plain; charset=utf-8', m.message);
 			let path = decodeURIComponent(new URL(req.url ?? '/', origin).pathname);
+			if (path === '/ui/v1/ui.css') {
+				// 本番と同じ URL で、共通 UI の CSS を返す（正本は tool-server/public/ui/v1/ui.css）
+				return send(200, TYPES['.css'], readFileSync(UI_CSS, 'utf-8'));
+			}
 			if (path === '/sdk/v1/sdk.js') {
 				// 本番の SDK と同じ URL で、偽の SDK を返す。権限は manifest.json の宣言をそのまま使う
 				const cfg = {
