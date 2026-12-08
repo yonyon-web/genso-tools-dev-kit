@@ -36,7 +36,7 @@ describe('diagnose', () => {
 		const r = await diagnose({}, { ...good, npmVersion: () => null, hasPackage: (n) => n !== REQUIRED_PACKAGES[0], canWrite: () => false });
 		expect(r.ok).toBe(false);
 		expect(['npm', 'packages', 'write'].map((id) => status(r, id))).toEqual(['error', 'error', 'error']);
-		expect(r.checks.find((c) => c.id === 'packages')).toMatchObject({ command: 'npm install' });
+		expect(r.checks.find((c) => c.id === 'packages')).toMatchObject({ command: 'npm install --omit=dev' });
 		expect(r.checks.find((c) => c.id === 'packages')?.message).toContain(REQUIRED_PACKAGES[0]);
 	});
 

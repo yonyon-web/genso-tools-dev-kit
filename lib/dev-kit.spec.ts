@@ -1,12 +1,13 @@
-// dev-kit の単体テスト。tool:pack が作る ZIP は、サイトの提出時の検証（parseZip）にも通ることを確かめる。
-// この確認だけが dev-kit の外（サイト本体）を読む。dev-kit を切り出すときは、この1件をサイト側のテストへ移す。
+// dev-kit の単体テスト。tool:pack が作る ZIP が、提出時の検証（shared/manifest.ts の checkPackage）に通ることを確かめる。
+// サイト本体の提出処理（parseZip）に通ることは、サイト側のテスト（src/lib/server/tool-pack-compat.spec.ts）が確かめる。
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseZip } from '../../src/lib/server/tool-files.ts';
+import { unzipSync } from 'fflate';
+import { checkPackage } from '../shared/manifest.ts';
 import { AssetsUnavailableError, ensureAssets, normalizeToolOrigin } from './assets.ts';
 import { createDevServer } from './dev-server.ts';
 import { collectFiles, PackError, packTool } from './pack.ts';
@@ -26,6 +27,21 @@ function createTool(dir: string, id: string): void {
 let work: string;
 beforeEach(() => (work = mkdtempSync(join(tmpdir(), 'genso-devkit-'))));
 afterEach(() => rmSync(work, { recursive: true, force: true }));
+
+/** ZIP を、提出時と同じ検証（checkPackage）にかけて、中身を返す。サイト本体の parseZip と同じ手順 */
+function parseZip(buf: Uint8Array) {
+	const entries: { name: string; size: number }[] = [];
+	unzipSync(buf, {
+		filter: (f) => {
+			if (!f.name.endsWith('/')) entries.push({ name: f.name, size: f.originalSize });
+			return false;
+		}
+	});
+	const m = unzipSync(buf, { filter: (f) => f.name === 'manifest.json' });
+	const checked = checkPackage(entries, m['manifest.json'] ? new TextDecoder('utf-8').decode(m['manifest.json']) : null);
+	if (!checked.ok) return checked;
+	return { ok: true as const, manifest: checked.manifest, files: unzipSync(buf, { filter: (f) => !f.name.endsWith('/') }) };
+}
 
 describe('staticCheck', () => {
 	it('外部通信、外部 URL、保存領域への直接のアクセスを警告する', () => {
@@ -145,7 +161,7 @@ describe('tool:submit', () => {
 		create(dir, '指示の確認');
 		const text = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8');
 		for (const word of ['tool:submit', '--start', '--finish', '許可は、ユーザー本人が押す', '提出してよいですか']) expect(text, word).toContain(word);
-		expect(JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf-8')).scripts['tool:submit']).toBe('node dev-kit/bin/submit.ts');
+		expect(JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf-8')).scripts['tool:submit']).toBe('node bin/submit.ts');
 	});
 });
 
@@ -202,13 +218,23 @@ describe('コマンドの入口', () => {
 	});
 });
 
+describe('tool:doctor の終了コード', () => {
+	it('共通部品の取得先につながらないときは、異常終了ではなく、終了コード 1 と、読める結果を返す', () => {
+		const r = spawnSync('node', [fileURLToPath(new URL('../bin/doctor.ts', import.meta.url)), '--json', '--tool-origin', 'http://127.0.0.1:9', '--port', '5188'], {
+			encoding: 'utf-8',
+			timeout: 60000,
+			env: { ...process.env, TMPDIR: work, TEMP: work, TMP: work }
+		});
+		expect(r.status, r.stderr).toBe(1);
+		const report = JSON.parse(r.stdout.trim().split(String.fromCharCode(10)).pop() ?? '{}');
+		expect(report.checks.find((c: { id: string }) => c.id === 'assets')).toMatchObject({ status: 'error' });
+	});
+});
+
 describe('tool:dev', () => {
 	async function start(dir: string, options = {}) {
-		// SDK と CSS は、配信側（tool-server）が元。このテストでは、サイト本体のリポジトリにある本物を、取得したものとして渡す
-		const assets = {
-			sdk: readFileSync(fileURLToPath(new URL('../../tool-server/public/sdk/v1/sdk.js', import.meta.url)), 'utf-8'),
-			css: readFileSync(fileURLToPath(new URL('../../tool-server/public/ui/v1/ui.css', import.meta.url)), 'utf-8')
-		};
+		// SDK と CSS は、配信側（tool-server、本番は R2）が元。このテストでは、取得したものとして、見分けのつく文字列を渡す
+		const assets = { sdk: 'const SDK_FROM_TOOL_SERVER = 1;', css: '/* CSS_FROM_TOOL_SERVER */' };
 		const server = createDevServer(dir, 0, { assets, ...options });
 		await new Promise<void>((r) => server.listen(0, r));
 		return { server, port: (server.address() as { port: number }).port };
@@ -220,7 +246,7 @@ describe('tool:dev', () => {
 		const { server, port } = await start(dir);
 		try {
 			const sdk = await (await fetch(`http://localhost:${port}/sdk/v1/sdk.js`)).text();
-			expect(sdk).not.toContain('__GENSO_MOCK__');
+			expect(sdk).toBe('const SDK_FROM_TOOL_SERVER = 1;');
 			const top = await fetch(`http://localhost:${port}/`);
 			expect(await top.text()).toContain('tool-frame');
 			const config = await (await fetch(`http://localhost:${port}/__dev/config.json`)).json();

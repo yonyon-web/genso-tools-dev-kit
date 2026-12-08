@@ -1,6 +1,6 @@
-# dev-kit（ツール開発者向けの道具）
+# genso-dev-kit（ツール開発者向けの道具）
 
-ツールを手元で作り、動かし、提出用の ZIP にするためのコマンド。この `dev-kit/` は、後で別パッケージに切り出せるようにしてある。
+ツールを手元で作り、動かし、提出用の ZIP にするためのコマンド。
 
 ## 使い方
 
@@ -22,8 +22,11 @@ npm run tool:pack -- my-tools/my-tool
 
 手元モードで本物と違うのは、データの取得元だけ（サンプルか、サイトの API か）。SDK、許可の確認、更新履歴、大量更新の確認、値の形の検証は、サイトと同じコード（`shared/host-handlers.ts`）が処理する。サイト接続モードでは、保存した値と許可を `dev:` 付きの別の名前で持ち、公開版には影響しない。開発用の画面は、開発サーバーのときだけ開く（本番では 404）。リセットは、手元モードのページの「リセット」ボタンで行う。
 
-## 切り出すときの注意
+## このリポジトリの位置づけ
 
-- `dev-kit/` は、自前の `package.json`（`vite`、`zod`、`fflate` だけ）を持つ独立したパッケージ。サイトと共有するコードは `shared/` に置き、これが正本。SDK と共通 UI の CSS は、dev-kit に置かず、`tool:dev` が起動のたびにツール配信の場所（手元では tool-server、本番は R2）から取得する。取得できたら一時フォルダに保存し、取得できなければ前回の保存を使う。取得先は `--tool-origin <アドレス>`（`tool:doctor` にも同じ指定ができる）か、環境変数 `GENSO_TOOL_ORIGIN` で変える（既定は `http://localhost:5174`。本番の配信ができたら、既定をそのアドレスにする）。サイト本体は `genso-dev-kit`（pnpm のワークスペース依存）として取り込む。`dev-kit/` だけをコピーして `npm install` すれば、`tool:new`、`tool:pack`、`tool:submit` は単体で動く。`tool:dev` は、共通部品の取得先（配信の場所）につながることが要る。別リポジトリへ移すときは、フォルダごと移し、サイト側の依存を git などの取り込みに差し替える。その際、単体テスト用の `vitest` と `fake-indexeddb` を `devDependencies` に足す（今はサイト側のテスト実行環境から借りている）
-- `lib/dev-kit.spec.ts` の1件（ZIP がサイトの `parseZip` に通る確認）だけがサイト本体を読む。サイト側のテストへ移す
-- ルートの `package.json` のスクリプトと `fflate` の依存、`vite.config.ts` のテスト対象、`tsconfig.json` の対象も、dev-kit のために足してある
+- このリポジトリは、元素騎士のサイト本体とは別のリポジトリで、ツールを作る人に、丸ごと渡す。必要なのは Node.js 24 以上（npm 付属）だけ。部品の取り込みは `npm install --omit=dev`（開発用の部品を入れない）
+- サイトと共有するコード（ホスト処理、提出時の検証規則、個人データ）は、`shared/` に置く。これが正本で、サイト本体は、このリポジトリを `genso-dev-kit` として取り込む（いまは、隣のフォルダを指す `file:` 指定）。`package.json` の `exports` が、取り込める道筋（`shared/*.ts`、`lib/*.ts`、`template/*`）を決める
+- SDK と共通 UI の CSS は、このリポジトリに置かない。`tool:dev` が起動のたびに、ツール配信の場所（手元では tool-server、本番は R2）から取得する。取得できたら一時フォルダに保存し、取得できなければ前回の保存を使う。取得先は `--tool-origin <アドレス>`（`tool:doctor` にも同じ指定ができる）か、環境変数 `GENSO_TOOL_ORIGIN` で変える。既定は `http://localhost:5174` で、本番の配信ができたら、既定をそのアドレスにする
+- `tool:new`、`tool:pack`、`tool:submit` は、取得先につながらなくても動く。`tool:dev` だけが、取得先につながることを要る
+- 開発者向けのテストと型検査: `npm install`（開発用の部品も入れる）のあと、`npm test` と `npm run check`
+- サイト本体の提出処理（`parseZip`）に、`tool:pack` の ZIP が通る確認は、サイト本体のテスト（`src/lib/server/tool-pack-compat.spec.ts`）が行う

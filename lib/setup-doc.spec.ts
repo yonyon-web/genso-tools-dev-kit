@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf-8');
 const setup = read('../SETUP.md');
-const scripts = JSON.parse(read('../../package.json')).scripts as Record<string, string>;
+const scripts = JSON.parse(read('../package.json')).scripts as Record<string, string>;
 
 describe('SETUP.md', () => {
 	it('手順書の中の npm run tool:… は、package.json にあるコマンドと対応している', () => {

@@ -1,7 +1,7 @@
 // tool:dev の中身。ツールのフォルダを、本番と同じ URL の形（/tools/<id>/<版>/…）で手元に配信する。
 // 本番のツール配信（tool-server/server.mjs）と同じ CSP を付けるので、外部通信などの違反は手元でも画面に出る。
 // SDK と共通 UI の CSS は、ツール配信の場所（tool-server。本番は R2）から取得したものを返す（assets.ts）。SDK は本物をそのまま返す。違うのは、SDK の要求に答えるホスト側の窓口の置き場所だけ。
-//   手元モード（既定）: このサーバーの / がホストの画面（dev-kit/host/main.ts をビルドして配信）。データはサンプル。サイトもデータベースも要らない
+//   手元モード（既定）: このサーバーの / がホストの画面（host/main.ts をビルドして配信）。データはサンプル。サイトもデータベースも要らない
 //   サイト接続モード（site: true）: ローカルのサイトの /dev/tool が、このサーバーのツールを iframe で開く。データはサイトの本物
 import { readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -14,7 +14,7 @@ import { manifestSchema, type ToolManifest } from './site-rules.ts';
 
 const MOCK_DIR = fileURLToPath(new URL('../mock', import.meta.url));
 const HOST_ENTRY = fileURLToPath(new URL('../host/main.ts', import.meta.url));
-const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const TYPES: Record<string, string> = {
 	'.html': 'text/html; charset=utf-8',
@@ -124,7 +124,7 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 		(hostBundle ??= build({
 			configFile: false,
 			logLevel: 'silent',
-			root: REPO_ROOT,
+			root: PACKAGE_ROOT,
 			build: { write: false, minify: false, lib: { entry: HOST_ENTRY, formats: ['iife'], name: 'GensoDevHost', fileName: 'host' } }
 		}).then((r) => {
 			const out = (Array.isArray(r) ? r[0] : r) as { output: { type: string; code?: string }[] };

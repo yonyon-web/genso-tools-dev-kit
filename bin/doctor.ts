@@ -16,4 +16,5 @@ if (port !== undefined && !Number.isInteger(port)) {
 }
 const report = await diagnose({ port, site: option('--site'), toolOrigin: option('--tool-origin') ?? process.env.GENSO_TOOL_ORIGIN });
 console.log(args.includes('--json') ? JSON.stringify(report) : formatReport(report));
-process.exit(report.ok ? 0 : 1);
+// process.exit は使わない。取得の通信が閉じる途中で終了すると、Windows では Node が異常終了することがある
+process.exitCode = report.ok ? 0 : 1;

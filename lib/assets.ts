@@ -1,5 +1,5 @@
 // SDK と共通 UI の CSS を、ツール配信の場所（tool-server。本番は R2）から取りに行く。
-// 元になるファイルは配信側にあり、dev-kit は写しを持たない。取得できたら手元に保存し、取得できなかったら前回の保存を使う。
+// 元になるファイルは配信側にあり、このリポジトリは写しを持たない。取得できたら手元に保存し、取得できなかったら前回の保存を使う。
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

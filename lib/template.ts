@@ -1,4 +1,4 @@
-// tool:new の中身。dev-kit/template/ のひな形をコピーして、id（自動採番の UUID）と名前を差し込む。
+// tool:new の中身。template/ のひな形をコピーして、id（自動採番の UUID）と名前を差し込む。
 import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

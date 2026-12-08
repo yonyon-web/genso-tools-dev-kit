@@ -25,11 +25,12 @@ try {
 	assets = await ensureAssets({ origin: toolOrigin });
 } catch (e) {
 	console.error(e instanceof AssetsUnavailableError ? e.message : `取得先のアドレスが正しくありません: ${toolOrigin}`);
-	process.exit(1);
+	// process.exit は使わない。取得の通信が閉じる途中で終了すると、Windows では Node が異常終了することがある
+	process.exitCode = 1;
 }
-if (assets.source === 'cache') console.log(`注意: ${assets.origin} に接続できなかったので、前回取得した共通部品を使っています。本番と違う版のことがあります`);
+if (assets?.source === 'cache') console.log(`注意: ${assets.origin} に接続できなかったので、前回取得した共通部品を使っています。本番と違う版のことがあります`);
 
-createDevServer(dir, port, { site, siteOrigins, assets }).listen(port, () => {
+if (assets) createDevServer(dir, port, { site, siteOrigins, assets }).listen(port, () => {
 	if (site) {
 		console.log('サイト接続モードで配信しています（データはサイトの本物）。');
 		console.log(`ローカルのサイト（pnpm dev）にログインして、${siteOrigins.split(/\s+/)[0]}/dev/tool?url=${encodeURIComponent(`http://localhost:${port}`)} を開いてください`);

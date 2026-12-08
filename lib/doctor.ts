@@ -138,7 +138,7 @@ export async function diagnose(options: Options = {}, env: Env = realEnv()): Pro
 	checks.push(
 		missing.length === 0
 			? { id: 'packages', status: 'ok', message: '必要な部品は、取り込み済みです' }
-			: { id: 'packages', status: 'error', message: `必要な部品が、まだ取り込まれていません（${missing.join('、')}）`, fix: '「必要な部品を取り込む作業」を行ってください。数分かかります', command: 'npm install' }
+			: { id: 'packages', status: 'error', message: `必要な部品が、まだ取り込まれていません（${missing.join('、')}）`, fix: '「必要な部品を取り込む作業」を行ってください。数分かかります', command: 'npm install --omit=dev' }
 	);
 
 	// 4. 作業用フォルダ
