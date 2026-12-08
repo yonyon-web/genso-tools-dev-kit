@@ -1,0 +1,28 @@
+{
+	"observations": [
+		{
+			"id": 1,
+			"equipmentId": "00000000-0000-4000-8000-000000000001",
+			"source": "サンプルの洞窟",
+			"conditions": "通常難易度",
+			"procedure": "ボスを周回して数える",
+			"trials": 50,
+			"obtained": 4,
+			"gameVersion": "1.0.0",
+			"observerName": "サンプル投稿者",
+			"createdAt": "2026-01-01T00:00:00.000Z"
+		}
+	],
+	"observationSummaries": [
+		{
+			"equipmentId": "00000000-0000-4000-8000-000000000001",
+			"source": "サンプルの洞窟",
+			"gameVersion": "1.0.0",
+			"recordCount": 1,
+			"observerCount": 1,
+			"trials": 50,
+			"obtained": 4,
+			"rate": 0.08
+		}
+	]
+}

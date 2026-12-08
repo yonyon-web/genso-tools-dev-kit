@@ -63,7 +63,8 @@ export function createDevServer(toolDir: string, port: number): Server {
 					version: m.manifest.version,
 					permissions: m.manifest.permissions,
 					managedKinds: Object.entries(SHARED_KINDS).filter(([, k]) => k.managerToolId === m.manifest.id).map(([name]) => name),
-					equipment: JSON.parse(readFileSync(join(MOCK_DIR, 'equipment.json'), 'utf-8'))
+					equipment: JSON.parse(readFileSync(join(MOCK_DIR, 'equipment.json'), 'utf-8')),
+					...JSON.parse(readFileSync(join(MOCK_DIR, 'observations.json'), 'utf-8'))
 				};
 				return send(200, TYPES['.js'], `window.__GENSO_MOCK__ = ${JSON.stringify(cfg)};\n${readFileSync(join(MOCK_DIR, 'sdk.js'), 'utf-8')}`);
 			}

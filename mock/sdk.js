@@ -53,9 +53,10 @@
 		data: Object.freeze({
 			list: function (kind) {
 				return run(function () {
-					if (kind !== 'equipment') throw GensoError('bad_request', '要求の形式が正しくありません');
+					var kinds = { equipment: cfg.equipment, observations: cfg.observations, 'observation-summaries': cfg.observationSummaries };
+					if (!Object.prototype.hasOwnProperty.call(kinds, kind)) throw GensoError('bad_request', '要求の形式が正しくありません');
 					need('data:read:equipment');
-					return JSON.parse(JSON.stringify(cfg.equipment));
+					return JSON.parse(JSON.stringify(kinds[kind] || []));
 				});
 			}
 		}),
