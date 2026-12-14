@@ -62,7 +62,7 @@ button{cursor:pointer}
 <p><span id="granted"></span> <button id="revoke" type="button">許可を取り消す</button></p>
 <div id="stopped" hidden></div>
 <div id="prompt" role="dialog" aria-label="サイトからの確認" data-testid="host-prompt" hidden></div>
-<iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="" title="ツール" data-testid="tool-frame"></iframe>
+<iframe id="frame" scrolling="no" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="" title="ツール" data-testid="tool-frame"></iframe>
 <script src="/__dev/host.js"></script>
 </body></html>`;
 
