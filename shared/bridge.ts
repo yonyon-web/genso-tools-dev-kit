@@ -5,8 +5,18 @@ import type { ToolEntry, ToolPermission } from './registry';
 import { MAX_BULK_ITEMS, SHARED_KIND_NAMES, SHARED_KINDS, SharedLimitError, type Referrer, type SharedKind, type SharedRecord, type UpdateManyResult, type UpdateSharedResult } from './shared-data';
 
 /** data.list で読める公開ゲームデータ。観測記録と集計は装備データの一部なので、権限は装備データの読み取りと同じ */
-export const DATA_KINDS = ['equipment', 'observations', 'observation-summaries', 'hypotheses'] as const;
+export const DATA_KINDS = ['equipment', 'observations', 'observation-summaries', 'hypotheses', 'jobs', 'skill-tree-nodes'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
+
+/** 種類ごとの読み取り権限 */
+const DATA_KIND_PERMISSION: Record<DataKind, ToolPermission> = {
+	equipment: 'data:read:equipment',
+	observations: 'data:read:equipment',
+	'observation-summaries': 'data:read:equipment',
+	hypotheses: 'data:read:equipment',
+	jobs: 'data:read:jobs',
+	'skill-tree-nodes': 'data:read:skill-tree-nodes'
+};
 
 export type BridgeHandlers = {
 	listData(kind: DataKind): Promise<unknown[]>;
@@ -72,7 +82,7 @@ type BridgeRequest = z.infer<typeof requestSchema>;
 function requiredPermission(req: BridgeRequest): ToolPermission | null {
 	switch (req.method) {
 		case 'data.list':
-			return 'data:read:equipment';
+			return DATA_KIND_PERMISSION[req.params.kind];
 		case 'storage.get':
 		case 'storage.set':
 		case 'storage.remove':

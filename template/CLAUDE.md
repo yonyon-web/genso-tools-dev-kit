@@ -46,8 +46,10 @@
 
 最初に `await genso.ready()` を呼びます。
 
-- `genso.data.list(kind)`: 共通のゲームデータを読む。`kind` は `equipment`、`observations`、`observation-summaries`、`hypotheses`。権限は `data:read:equipment`。
+- `genso.data.list(kind)`: 共通のゲームデータを読む。`kind` は `equipment`、`observations`、`observation-summaries`、`hypotheses`、`jobs`、`skill-tree-nodes`。権限は、`equipment`、`observations`、`observation-summaries`、`hypotheses` が `data:read:equipment`、`jobs` が `data:read:jobs`、`skill-tree-nodes` が `data:read:skill-tree-nodes`。
   - `equipment` の 1 件: `id`（uuid）、`name`、`slot`（武器、頭、体、腕、脚、アクセサリー）、`element`（火、水、風、土、光、闇、なし）、`rarity`（1〜7）、`attack`、`defense`、`requiredLevel`、`note`、`version`、`updatedAt`、`confirmation`（`{ status: 'confirmed' | 'unconfirmed' | ..., verifiedVersion }`）。確認状態が未確認のデータを、確かなものとして表示しない（未確認のデータを計算に含めるなら、含めたと分かる注記か `g-badge` を付ける）。
+  - `jobs` の 1 件: `id`、`name`、`jobCategory`（`initial`＝初期、`advanced`＝上位、`drag`＝ドラグ）。
+  - `skill-tree-nodes`（スキルツリーの節）の 1 件: `id`、`jobId`、`skillId`（能力値だけを上げる節は null）、`name`、`parentNodeId`（根の節は null）、`maxLevel`（1〜5）、`position`（前提の節から見た位置。`top`、`bottom`、`left`、`right`、`topleft`、`topright`、`bottomleft`、`bottomright`）、`isPassive`、`isMaxPassive`、`maxSkillName`（レベル最大のときの名前。なければ null）。
   - `observations`（入手元の観測記録）の 1 件: `id`、`equipmentId`、`source`、`conditions`、`procedure`、`trials`、`obtained`、`gameVersion`、`observerName`、`createdAt`。`observation-summaries` は、同じ装備、入手元、ゲームバージョンの記録を合計したもので、`equipmentId`、`source`、`gameVersion`、`recordCount`、`observerCount`、`trials`、`obtained`、`rate`（0〜1）。
   - `hypotheses`（推定情報の仮説）の 1 件: `id`、`targetKind`、`targetId`、`claim`、`conditions`、`procedure`、`observationId`、`status`（`testing`、`supported`、`rejected`）、`gameVersion`、`authorName`、`createdAt`。
 - `genso.storage.get(key)` / `set(key, value)` / `remove(key)`: このツール専用の保存。権限は `storage`。JSON にできる値だけ。

@@ -1,0 +1,67 @@
+[
+	{
+		"id": "0a37e96d-9ff6-4951-a005-89ca54a69f7b",
+		"name": "アサシン",
+		"jobCategory": "advanced"
+	},
+	{
+		"id": "47876592-718c-4f24-807b-f2fe7b45cd65",
+		"name": "ウィザード",
+		"jobCategory": "initial"
+	},
+	{
+		"id": "8c894226-d0fd-4a1f-86b6-3ebf8aee1691",
+		"name": "ウォーロック",
+		"jobCategory": "advanced"
+	},
+	{
+		"id": "8c9616e6-090e-4e75-ad3c-7eb404db2c22",
+		"name": "ガーディアン",
+		"jobCategory": "advanced"
+	},
+	{
+		"id": "7b65ca90-8203-4600-b1ce-3789db4f27b1",
+		"name": "クレリック",
+		"jobCategory": "initial"
+	},
+	{
+		"id": "af3ae28e-6053-4406-891c-2fc00d18e7e9",
+		"name": "シーフ",
+		"jobCategory": "initial"
+	},
+	{
+		"id": "0cf696c5-86bb-4bb4-a8cd-25f81ab328ca",
+		"name": "ドラグセイバー",
+		"jobCategory": "drag"
+	},
+	{
+		"id": "11dd3102-210b-428d-8cfb-c7161136a621",
+		"name": "ドラグバスター",
+		"jobCategory": "drag"
+	},
+	{
+		"id": "10d5a883-68bf-43a1-9b34-2b00de15bac1",
+		"name": "ドラグランサー",
+		"jobCategory": "drag"
+	},
+	{
+		"id": "2c4c499e-f4a5-4f32-96f4-4ff635e85b28",
+		"name": "ビショップ",
+		"jobCategory": "advanced"
+	},
+	{
+		"id": "f32d4dad-98a7-45d0-a316-5e3f915cfe1f",
+		"name": "ファイター",
+		"jobCategory": "initial"
+	},
+	{
+		"id": "4b69f195-12bd-4d15-b657-fd296b4f40ac",
+		"name": "マジックナイト",
+		"jobCategory": "advanced"
+	},
+	{
+		"id": "6849ab4b-b725-431a-bbd0-c29b923c8818",
+		"name": "モンク",
+		"jobCategory": "advanced"
+	}
+]

@@ -90,6 +90,16 @@ describe('createBridge', () => {
 		});
 	});
 
+	it('職業とスキルツリーは、それぞれの権限がないと読めない', async () => {
+		const b = createBridge(tool, handlers());
+		expect(await b.handle({ id: 20, method: 'data.list', params: { kind: 'jobs' } })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+		const only = createBridge({ ...tool, permissions: ['data:read:jobs'] }, handlers());
+		expect(await only.handle({ id: 21, method: 'data.list', params: { kind: 'jobs' } })).toMatchObject({ ok: true });
+		expect(await only.handle({ id: 22, method: 'data.list', params: { kind: 'skill-tree-nodes' } })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+		const tree = createBridge({ ...tool, permissions: ['data:read:skill-tree-nodes'] }, handlers());
+		expect(await tree.handle({ id: 23, method: 'data.list', params: { kind: 'skill-tree-nodes' } })).toMatchObject({ ok: true });
+	});
+
 	it('観測記録と集計も、装備データの読み取り権限で読める', async () => {
 		const b = createBridge(tool, handlers());
 		expect(await b.handle({ id: 5, method: 'data.list', params: { kind: 'observations' } })).toMatchObject({ ok: true });

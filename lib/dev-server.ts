@@ -175,7 +175,7 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 					TYPES['.json'],
 					JSON.stringify({
 						tool,
-						samples: { equipment: sample('equipment.json'), observations: obs.observations, 'observation-summaries': obs.observationSummaries, hypotheses: obs.hypotheses },
+						samples: { equipment: sample('equipment.json'), observations: obs.observations, 'observation-summaries': obs.observationSummaries, hypotheses: obs.hypotheses, jobs: sample('jobs.json'), 'skill-tree-nodes': sample('skill-tree-nodes.json') },
 						sharedSeed: Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, v.map((r) => ({ id: r.id, value: r.value }))]))
 					}),
 					{ 'Content-Security-Policy': hostCsp }
