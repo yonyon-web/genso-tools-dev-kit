@@ -252,6 +252,20 @@ export function createBridge(tool: ToolEntry, handlers: BridgeHandlers, options:
 	};
 }
 
+/** ツールの枠の高さの範囲(px)。ツールが大きすぎる値や小さすぎる値を送っても、この範囲に収める */
+export const MIN_FRAME_HEIGHT = 100;
+export const MAX_FRAME_HEIGHT = 20_000;
+
+/** 高さの通知(`{ method: 'ui.resize', params: { height } }`、id なし)なら枠の高さ(px)を返す。それ以外は null */
+export function resizeHeight(data: unknown): number | null {
+	if (typeof data !== 'object' || data === null) return null;
+	const d = data as { id?: unknown; method?: unknown; params?: { height?: unknown } | null };
+	if (d.method !== 'ui.resize' || d.id !== undefined) return null;
+	const h = d.params?.height;
+	if (typeof h !== 'number' || !Number.isFinite(h)) return null;
+	return Math.min(MAX_FRAME_HEIGHT, Math.max(MIN_FRAME_HEIGHT, Math.ceil(h)));
+}
+
 /**
  * iframe にツールを接続する。
  * sandbox（allow-same-origin なし）の iframe はオリジンが null になるため、送信元はオリジンではなく
@@ -271,6 +285,12 @@ export function connectIframe(iframe: HTMLIFrameElement, tool: ToolEntry, handle
 		}
 		channel = new MessageChannel();
 		channel.port1.onmessage = async (event) => {
+			// ツールの中身の高さの通知。返事は要らない。枠の高さを、範囲を決めて合わせる
+			const height = resizeHeight(event.data);
+			if (height !== null) {
+				iframe.style.height = `${height}px`;
+				return;
+			}
 			const res = await bridge.handle(event.data);
 			if (res && channel) channel.port1.postMessage(res);
 		};

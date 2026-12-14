@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { createBridge, MAX_VALUE_LENGTH, type BridgeHandlers } from './bridge';
+import { createBridge, MAX_FRAME_HEIGHT, MAX_VALUE_LENGTH, MIN_FRAME_HEIGHT, resizeHeight, type BridgeHandlers } from './bridge';
 import type { ToolEntry } from './registry';
 import type { SharedRecord } from './shared-data';
 import { createToolStorage } from './tool-storage';
@@ -88,6 +88,17 @@ describe('createBridge', () => {
 			ok: true,
 			result: [{ id: 'a' }]
 		});
+	});
+
+	it('高さの通知は、範囲に収めた枠の高さになり、それ以外の要求は高さにならない', () => {
+		expect(resizeHeight({ method: 'ui.resize', params: { height: 850.2 } })).toBe(851);
+		expect(resizeHeight({ method: 'ui.resize', params: { height: 5 } })).toBe(MIN_FRAME_HEIGHT);
+		expect(resizeHeight({ method: 'ui.resize', params: { height: 1e9 } })).toBe(MAX_FRAME_HEIGHT);
+		expect(resizeHeight({ method: 'ui.resize', params: { height: Infinity } })).toBeNull();
+		expect(resizeHeight({ method: 'ui.resize', params: { height: '800' } })).toBeNull();
+		expect(resizeHeight({ id: 1, method: 'ui.resize', params: { height: 800 } })).toBeNull();
+		expect(resizeHeight({ id: 1, method: 'data.list', params: { kind: 'jobs' } })).toBeNull();
+		expect(resizeHeight(null)).toBeNull();
 	});
 
 	it('職業とスキルツリーは、それぞれの権限がないと読めない', async () => {
