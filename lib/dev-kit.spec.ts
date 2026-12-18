@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { unzipSync } from 'fflate';
 import { checkPackage } from '../shared/manifest.ts';
-import { AssetsUnavailableError, ensureAssets, normalizeToolOrigin } from './assets.ts';
+import { AssetsUnavailableError, createLiveAssets, ensureAssets, isLocalOrigin, normalizeToolOrigin } from './assets.ts';
 import { createDevServer } from './dev-server.ts';
 import { collectFiles, PackError, packTool } from './pack.ts';
 import { staticCheck } from './static-check.ts';
@@ -206,6 +206,42 @@ describe('SDK と共通 UI の CSS の取得', () => {
 		expect(() => normalizeToolOrigin('file:///etc/passwd')).toThrow();
 		expect(normalizeToolOrigin('http://localhost:5174/x/y')).toBe('http://localhost:5174');
 	});
+
+	it('手元の取得先(localhost、127.0.0.1、[::1])だけを、取り直しの対象にする', () => {
+		expect(isLocalOrigin('http://localhost:5174')).toBe(true);
+		expect(isLocalOrigin('http://127.0.0.1:5174')).toBe(true);
+		expect(isLocalOrigin('http://[::1]:5174')).toBe(true);
+		expect(isLocalOrigin('http://192.168.0.5:5174')).toBe(false);
+		expect(isLocalOrigin('https://tools.example.test')).toBe(false);
+	});
+
+	it('取り直す版は、3秒以内は取得せず、過ぎたら新しい内容を返し、取得に失敗したら直前の内容を返す', async () => {
+		let t = 1000;
+		let calls = 0;
+		let down = false;
+		const live = (async (url: string) => {
+			calls++;
+			if (down) throw new Error('down');
+			return new Response(url.endsWith('sdk.js') ? files['/sdk/v1/sdk.js'] : files['/ui/v1/ui.css']);
+		}) as unknown as typeof fetch;
+		files['/sdk/v1/sdk.js'] = 'SDK-1';
+		files['/ui/v1/ui.css'] = 'CSS-1';
+		const get = createLiveAssets({ sdk: 'SDK-1', css: 'CSS-1' }, { origin: 'http://localhost:5174', cacheDir: join(work, 'cache-live'), fetchImpl: live, now: () => t });
+		files['/ui/v1/ui.css'] = 'CSS-2';
+		t += 1000;
+		expect((await get()).css).toBe('CSS-1');
+		expect(calls).toBe(0);
+		t += 2500;
+		expect((await get()).css).toBe('CSS-2');
+		const after = calls;
+		files['/ui/v1/ui.css'] = 'CSS-3';
+		t += 4000;
+		down = true;
+		expect((await get()).css).toBe('CSS-2');
+		expect(calls).toBeGreaterThan(after);
+		down = false;
+		files['/ui/v1/ui.css'] = 'CSS-1';
+	});
 });
 
 describe('コマンドの入口', () => {
@@ -239,6 +275,20 @@ describe('tool:dev', () => {
 		await new Promise<void>((r) => server.listen(0, r));
 		return { server, port: (server.address() as { port: number }).port };
 	}
+
+	it('getAssets を渡すと、要求のたびにその内容を返す(サーバーを立て直さずに、CSS の変更が反映される)', async () => {
+		const dir = join(work, 'live-css');
+		createTool(dir, 'live-css');
+		let css = '/* CSS_V1 */';
+		const { server, port } = await start(dir, { getAssets: async () => ({ sdk: 'SDK', css }) });
+		try {
+			expect(await (await fetch(`http://localhost:${port}/ui/v1/ui.css`)).text()).toBe('/* CSS_V1 */');
+			css = '/* CSS_V2 */';
+			expect(await (await fetch(`http://localhost:${port}/ui/v1/ui.css`)).text()).toBe('/* CSS_V2 */');
+		} finally {
+			server.close();
+		}
+	});
 
 	it('手元モードは、本物の SDK を返し、ホストページと設定を配る', async () => {
 		const dir = join(work, 'owned-equipment');

@@ -3,8 +3,8 @@
 // SDK と共通 UI の CSS は、ツール配信の場所（tool-server。本番は R2）から取得したものを返す（assets.ts）。SDK は本物をそのまま返す。違うのは、SDK の要求に答えるホスト側の窓口の置き場所だけ。
 //   手元モード（既定）: このサーバーの / がホストの画面（host/main.ts をビルドして配信）。データはサンプル。サイトもデータベースも要らない
 //   サイト接続モード（site: true）: ローカルのサイトの /dev/tool が、このサーバーのツールを iframe で開く。データはサイトの本物
-import { readFileSync, statSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -32,6 +32,8 @@ const TYPES: Record<string, string> = {
 export type DevServerOptions = {
 	/** SDK と共通 UI の CSS の中身（ensureAssets で取得したもの） */
 	assets: Pick<DevAssets, 'sdk' | 'css'>;
+	/** 指定があれば、SDK と CSS の要求のたびに、これで中身を取り直す（開発中に、配信元の変更をすぐ反映する）。無ければ assets をそのまま返す */
+	getAssets?: () => Promise<Pick<DevAssets, 'sdk' | 'css'>>;
 	/** true なら、ローカルのサイトにつなぐ（サイトの /dev/tool から開く）。false なら、手元モード（サンプルのデータ） */
 	site?: boolean;
 	/** サイト接続モードで、ツールを埋め込んでよいサイトのオリジン（空白区切り） */
@@ -133,7 +135,45 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 			return chunk.code;
 		}));
 
-	return createServer(async (req, res) => {
+	// ツールのファイルが変わったことを、開いている画面(サイトの /dev/tool)に知らせる(Server-Sent Events)。
+	// 保存の途中で何度も変更が出るので、少し待ってまとめて1回知らせる
+	const listeners = new Set<ServerResponse>();
+	let watcher: FSWatcher | null = null;
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	function notifyChanged() {
+		if (timer) clearTimeout(timer);
+		timer = setTimeout(() => {
+			for (const l of listeners) l.write('data: changed\n\n');
+		}, 150);
+	}
+	function startWatching() {
+		if (watcher) return;
+		try {
+			watcher = watch(root, { recursive: true }, notifyChanged);
+		} catch (e) {
+			console.error('ファイルの変更を見張れませんでした:', e);
+		}
+	}
+
+	const server = createServer(async (req, res) => {
+		if (new URL(req.url ?? '/', origin).pathname === '/__dev/events') {
+			res.writeHead(200, {
+				'Content-Type': 'text/event-stream',
+				'Cache-Control': 'no-store',
+				Connection: 'keep-alive',
+				'Access-Control-Allow-Origin': '*'
+			});
+			res.write(': connected\n\n');
+			listeners.add(res);
+			startWatching();
+			// 接続が切れていないことを保つ(プロキシや OS に切られないように)
+			const beat = setInterval(() => res.write(': \n\n'), 25_000);
+			req.on('close', () => {
+				clearInterval(beat);
+				listeners.delete(res);
+			});
+			return;
+		}
 		const send = (status: number, type: string, body: string | Buffer, extra: Record<string, string> = {}) => {
 			res.writeHead(status, {
 				'Content-Type': type,
@@ -153,8 +193,8 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 			const path = decodeURIComponent(new URL(req.url ?? '/', origin).pathname);
 
 			if (path === '/__dev/manifest.json') return send(200, TYPES['.json'], JSON.stringify({ tool }));
-			if (path === '/sdk/v1/sdk.js') return send(200, TYPES['.js'], options.assets.sdk, { 'Content-Security-Policy': toolCsp });
-			if (path === '/ui/v1/ui.css') return send(200, TYPES['.css'], options.assets.css, { 'Content-Security-Policy': toolCsp });
+			if (path === '/sdk/v1/sdk.js') return send(200, TYPES['.js'], (await (options.getAssets?.() ?? options.assets)).sdk, { 'Content-Security-Policy': toolCsp });
+			if (path === '/ui/v1/ui.css') return send(200, TYPES['.css'], (await (options.getAssets?.() ?? options.assets)).css, { 'Content-Security-Policy': toolCsp });
 
 			if (path === '/') {
 				if (site) {
@@ -195,4 +235,9 @@ export function createDevServer(toolDir: string, port: number, options: DevServe
 			send(500, 'text/plain; charset=utf-8', 'error');
 		}
 	});
+	server.on('close', () => {
+		watcher?.close();
+		if (timer) clearTimeout(timer);
+	});
+	return server;
 }

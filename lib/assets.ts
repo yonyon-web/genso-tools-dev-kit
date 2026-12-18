@@ -91,3 +91,54 @@ export async function ensureAssets(options: EnsureAssetsOptions = {}): Promise<D
 	}
 	return { ...result, source: usedCache ? 'cache' : 'network', origin };
 }
+
+/** 取得先が手元（localhost、127.0.0.1、[::1]）か。手元の配信元は、開発中に中身が変わるので、取り直しの対象にする */
+export function isLocalOrigin(origin: string): boolean {
+	const host = new URL(origin).hostname;
+	return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
+}
+
+export type LiveAssetsOptions = {
+	origin: string;
+	cacheDir?: string;
+	fetchImpl?: typeof fetch;
+	/** この間隔（ミリ秒）以内の再取得は省く。既定は 3000 */
+	throttleMs?: number;
+	/** 1回の取得の待ち（ミリ秒）。既定は 1000。配信元が止まっていても、画面の読み込みを遅らせない */
+	timeoutMs?: number;
+	now?: () => number;
+};
+
+/**
+ * 要求のたびに呼ぶと、配信元から取り直した SDK と CSS を返す（開発中に、配信元の変更をすぐ反映するため）。
+ * throttleMs 以内の呼び出しは、取得せずに直前の内容を返す。取得に失敗したときも、直前の内容を返す。
+ */
+export function createLiveAssets(initial: Pick<DevAssets, 'sdk' | 'css'>, options: LiveAssetsOptions): () => Promise<Pick<DevAssets, 'sdk' | 'css'>> {
+	const throttleMs = options.throttleMs ?? 3000;
+	const now = options.now ?? Date.now;
+	let current = { sdk: initial.sdk, css: initial.css };
+	let lastAt = now();
+	let inflight: Promise<void> | null = null;
+	return async () => {
+		if (inflight) {
+			await inflight;
+			return current;
+		}
+		if (now() - lastAt < throttleMs) return current;
+		lastAt = now();
+		inflight = (async () => {
+			try {
+				const fresh = await ensureAssets({ origin: options.origin, cacheDir: options.cacheDir, fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs ?? 1000 });
+				current = { sdk: fresh.sdk, css: fresh.css };
+			} catch {
+				// 取得も前回の保存も使えないときは、直前の内容のまま
+			}
+		})();
+		try {
+			await inflight;
+		} finally {
+			inflight = null;
+		}
+		return current;
+	};
+}
