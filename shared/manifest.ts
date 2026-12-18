@@ -9,7 +9,7 @@ export const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_EXTENSIONS = ['.html', '.js', '.mjs', '.css', '.json', '.svg', '.png', '.webp', '.txt', '.md'];
 
 const kindPattern = SHARED_KIND_NAMES.join('|');
-const permissionPattern = new RegExp(`^(data:read:(equipment|jobs|skill-tree-nodes)|storage|shared:(read|write):(${kindPattern}))$`);
+const permissionPattern = new RegExp(`^(data:read:(equipment|jobs|skill-tree-nodes|skills)|storage|shared:(read|write):(${kindPattern}))$`);
 
 /** ZIP の中のパス（展開先の外に出ないもの）。ディレクトリ区切りは / のみ */
 export function isSafePath(path: string): boolean {

@@ -5,7 +5,7 @@
 import type { SharedKind } from './shared-data';
 
 /** shared:read / shared:write は個人の共通データの権限。登録に加えて、使う前に利用者の許可が要る（仕様書 11.1） */
-export type ToolPermission = 'data:read:equipment' | 'data:read:jobs' | 'data:read:skill-tree-nodes' | 'storage' | `shared:read:${SharedKind}` | `shared:write:${SharedKind}`;
+export type ToolPermission = 'data:read:equipment' | 'data:read:jobs' | 'data:read:skill-tree-nodes' | 'data:read:skills' | 'storage' | `shared:read:${SharedKind}` | `shared:write:${SharedKind}`;
 
 export type ToolEntry = {
 	id: string;
@@ -31,6 +31,7 @@ export function permissionLabel(p: ToolPermission): string {
 	if (p === 'data:read:equipment') return '装備データの読み取り';
 	if (p === 'data:read:jobs') return '職業データの読み取り';
 	if (p === 'data:read:skill-tree-nodes') return 'スキルツリーデータの読み取り';
+	if (p === 'data:read:skills') return 'スキルデータ(レベル別の数値と攻撃)の読み取り';
 	const [, mode, kind] = p.split(':');
 	const label = kind === 'ownedEquipment' ? '所持装備' : kind;
 	return mode === 'read' ? `${label}（個人データ）の読み取り` : `${label}（個人データ）の登録と更新`;

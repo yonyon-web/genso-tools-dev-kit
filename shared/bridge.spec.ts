@@ -109,6 +109,9 @@ describe('createBridge', () => {
 		expect(await only.handle({ id: 22, method: 'data.list', params: { kind: 'skill-tree-nodes' } })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
 		const tree = createBridge({ ...tool, permissions: ['data:read:skill-tree-nodes'] }, handlers());
 		expect(await tree.handle({ id: 23, method: 'data.list', params: { kind: 'skill-tree-nodes' } })).toMatchObject({ ok: true });
+		expect(await tree.handle({ id: 24, method: 'data.list', params: { kind: 'skills' } })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+		const skills = createBridge({ ...tool, permissions: ['data:read:skills'] }, handlers());
+		expect(await skills.handle({ id: 25, method: 'data.list', params: { kind: 'skills' } })).toMatchObject({ ok: true });
 	});
 
 	it('観測記録と集計も、装備データの読み取り権限で読める', async () => {
